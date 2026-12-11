@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inventary - Login</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="login-page">
+    <div class="login-card">
+      <div class="login-logo">
+        <img src="logo.svg" alt="logo" width="60">
+        <h1>Inventary</h1>
+        <p id="mensaje" class="mensaje" aria-live="polite"></p>
+      </div>
+      <form id="loginForm">
+        <label>Usuario</label>
+        <input type="text" id="usuario" placeholder="usuario@empresa.com" required>
+        <div class="password-wrapper">
+          <label>Contraseña</label>
+          <div class="password-input">
+            <input type="password" id="password" placeholder="••••••••" required>
+            <button type="button" class="btn-toggle-password" id="btnTogglePassword" aria-label="Mostrar contraseña">👁️</button>
+          </div>
+        </div>
+        <button type="submit" class="btn-login" id="btnLogin">Iniciar sesión</button>
+      </form>
+    </div>
+  </div>
+  <script src="js/login.js"></script>
+</body>
+</html>

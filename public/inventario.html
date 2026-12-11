@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inventary - Inventario</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="js/auth.js"></script>
+  <script src="js/estado.js"></script>
+</head>
+<body>
+  <div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-logo">
+        <img src="logo.svg" alt="logo" width="35">
+        <span>Inventary</span>
+      </div>
+      <nav>
+        <a href="dashboard.html">Inicio</a>
+        <a href="inventario.html" class="active">Inventario</a>
+        <a href="lista.html">Lista</a>
+        <a href="reportes.html">Reportes</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <a href="#" id="btnLogout">Cerrar sesión</a>
+      </div>
+    </aside>
+    <div class="main">
+      <button class="sidebar-toggle-mobile" onclick="toggleSidebar()">☰</button>
+      <header class="topbar">
+        <span class="topbar-title">Inventario</span>
+        <div class="topbar-right">
+          <button class="btn-add" onclick="window.location.href='lista.html'">+</button>
+          <div class="avatar">JS</div>
+        </div>
+      </header>
+      <div class="content">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Inventario General</h2>
+            <p class="page-subtitle">Visualiza todos tus productos, cantidades, precios y estados</p>
+          </div>
+        </div>
+        <input type="text" id="searchInput" class="search-box" placeholder="Buscar producto, categoría o ID...">
+        <div id="tagsContainer" class="tags-container"></div>
+        <div class="inventory-table-area">
+          <table class="inventory-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Producto</th>
+                <th>Categoria</th>
+                <th>Cantidad</th>
+                <th>Precio</th>
+                <th>Estado</th>
+                <th class="text-center">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-inventario">
+              <tr>
+                <td colspan="6" style="text-align:center; color:var(--text-muted);">Cargando productos...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const token = localStorage.getItem("token");
+    const API = "/api";
+    let productos = [];
+    let productosFiltrados = [];
+    let categoriasUnicas = [];
+    const tbody = document.getElementById("tbody-inventario");
+    const searchInput = document.getElementById("searchInput");
+    const tagsContainer = document.getElementById("tagsContainer");
+    async function inicializar() {
+      if (tbody) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state" style="text-align:center; padding:var(--space-8);"><span class="icon">⏳</span><h3 style="margin:var(--space-2) 0 var(--space-1) 0;">Cargando inventario...</h3></td></tr>`;
+      }
+      try {
+        const respuesta = await fetch(`${API}/productos`, { headers: { "Authorization": `Bearer ${token}` } });
+        if (respuesta.status === 401 || respuesta.status === 403) { localStorage.removeItem("token"); window.location.href = "login.html"; return; }
+        if (!respuesta.ok) throw new Error("Error al obtener productos");
+        productos = await respuesta.json();
+        productos = productos.filter(p => p && p.nombre);
+        categoriasUnicas = [...new Set(productos.map(p => p.categoria).filter(Boolean))];
+        productosFiltrados = [...productos];
+        renderizarEtiquetas();
+        renderizarTabla();
+        if (productos.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" class="empty-state"><span class="icon">📦</span><h3>Sin productos registrados</h3><p>No hay productos en el inventario. Agrega uno desde la lista.</p></td></tr>`;
+        }
+        searchInput.addEventListener("input", buscarProducto);
+      } catch (error) {
+        console.error(error);
+        if (tbody) {
+          tbody.innerHTML = `<tr><td colspan="6" class="empty-state"><span class="icon">⚠️</span><h3>Error de conexión</h3><p>Verifica que el servidor esté corriendo.</p></td></tr>`;
+        }
+      }
+    }
+    function renderizarEtiquetas() {
+      tagsContainer.innerHTML = "";
+      const todo = document.createElement("span");
+      todo.className = "badge badge-primary";
+      todo.textContent = "Todos";
+      todo.onclick = () => { productosFiltrados = [...productos]; searchInput.value = ""; renderizarTabla(); };
+      tagsContainer.appendChild(todo);
+      categoriasUnicas.forEach(cat => {
+        const tag = document.createElement("span");
+        tag.className = "badge badge-neutral";
+        tag.textContent = cat;
+        tag.onclick = () => filtrarPorCategoria(cat);
+        tagsContainer.appendChild(tag);
+      });
+    }
+    function filtrarPorCategoria(categoria) {
+      searchInput.value = "";
+      if (productosFiltrados.some(p => p.categoria === categoria)) {
+        productosFiltrados = productosFiltrados.filter(p => p.categoria === categoria);
+      } else {
+        productosFiltrados = [...productos];
+      }
+      renderizarTabla();
+    }
+    function buscarProducto() {
+      const q = searchInput.value.toLowerCase();
+      productosFiltrados = productos.filter(p => p.nombre.toLowerCase().includes(q) || p.categoria.toLowerCase().includes(q) || String(p.id).includes(q));
+      renderizarTabla();
+    }
+    function renderizarTabla() {
+      if (!tbody) return;
+      tbody.innerHTML = "";
+      if (productosFiltrados.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state"><span class="icon">🔍</span><h3>No se encontraron productos</h3></td></tr>`;
+        return;
+      }
+      productosFiltrados.forEach(producto => {
+        const cantidad = Number(producto.cantidad) || 0;
+        const precio = Number(producto.precio) || 0;
+        const estado = calcularEstado(cantidad);
+        const proveedor = producto.proveedor || "-";
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${producto.id}</td><td>${producto.nombre}</td><td>${producto.categoria || "-"}</td><td>${cantidad}</td><td>$${precio.toLocaleString()}</td><td><span class="badge ${estado.clase}">${estado.texto}</span></td><td class="text-center"><button class="btn btn-sm btn-primary" onclick="editar(${producto.id})">Editar</button> <button class="btn btn-sm btn-danger" onclick="eliminar(${producto.id})">Eliminar</button></td>`;
+        tbody.appendChild(tr);
+      });
+    }
+    async function editar(id) {
+      const p = productosFiltrados.find(x => x.id === id);
+      if (!p) return;
+      localStorage.setItem("prodEditar", JSON.stringify(p));
+      window.location.href = "lista.html";
+    }
+
+    async function eliminar(id) {
+      if (!confirm("¿Eliminar este producto?")) return;
+      try {
+        const res = await fetch(`${API}/productos/${id}`, {
+          method: "DELETE",
+          headers: { "Authorization": `Bearer ${token}` }
+        });
+        if (res.ok) {
+          alert("Producto eliminado");
+          inicializar();
+        } else {
+          alert("Error al eliminar");
+        }
+      } catch (err) {
+        alert("Error al conectar");
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", inicializar);
+  </script>
+</body>
+</html>

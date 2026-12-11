@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inventary - Reportes</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="js/auth.js"></script>
+  <script src="js/estado.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-logo">
+        <img src="logo.svg" alt="logo" width="35">
+        <span>Inventary</span>
+      </div>
+      <nav>
+        <a href="dashboard.html">Inicio</a>
+        <a href="inventario.html">Inventario</a>
+        <a href="lista.html">Lista</a>
+        <a href="reportes.html" class="active">Reportes</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <a href="#" id="btnLogout">Cerrar sesión</a>
+      </div>
+    </aside>
+    <div class="main">
+      <button class="sidebar-toggle-mobile" onclick="toggleSidebar()">☰</button>
+      <header class="topbar">
+        <div class="topbar-title">Reportes</div>
+        <div class="topbar-right">
+          <button class="btn-add" onclick="window.location.href='lista.html'">+</button>
+          <div class="avatar">JS</div>
+        </div>
+      </header>
+      <div class="content">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Reportes y registro</h2>
+          </div>
+          <button class="btn btn-secondary" onclick="cargarTodo()">Actualizar</button>
+        </div>
+        <div class="stats-grid" id="statsGrid">
+          <!-- Estadísticas se cargan dinámicamente -->
+        </div>
+        <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px;">
+          <div class="card">
+            <h3>Productos por Categoría</h3>
+            <canvas id="chartCat" width="400" height="250"></canvas>
+          </div>
+          <div class="card">
+            <h3>Estado del Stock</h3>
+            <canvas id="chartEstado" width="400" height="250"></canvas>
+          </div>
+        </div>
+        <div class="form-card">
+          <h3>Buscar y Filtrar Productos</h3>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Nombre del producto</label>
+              <input type="text" id="fNom" class="form-input" placeholder="Nombre...">
+            </div>
+            <div class="form-group">
+              <label>Categoría</label>
+              <select id="fCat" class="form-input"><option value="">Todas</option></select>
+            </div>
+            <div class="form-group">
+              <label>Proveedor</label>
+              <input type="text" id="fProv" class="form-input" placeholder="Proveedor...">
+            </div>
+            <div class="form-group">
+              <label>Cantidad mínima</label>
+              <input type="number" id="fMin" class="form-input" placeholder="Mín..." min="0">
+            </div>
+            <div class="form-group">
+              <label>Cantidad máxima</label>
+              <input type="number" id="fMax" class="form-input" placeholder="Máx..." min="0">
+            </div>
+            <div style="grid-column: 1 / -1; display: flex; gap: 8px;">
+              <button class="btn btn-primary" onclick="aplicarFiltros()">Aplicar filtros</button>
+              <button class="btn btn-secondary" onclick="limpiarFiltros()">Limpiar</button>
+            </div>
+          </div>
+        </div>
+        <div class="table-container">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Producto</th>
+                <th>Categoría</th>
+                <th>Cantidad</th>
+                <th>Precio</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody id="tblResult">
+              <!-- Se llena con JavaScript -->
+            </tbody>
+          </table>
+        </div>
+        <div class="form-card">
+          <h3>Exportar Reporte</h3>
+          <p style="color:var(--text-muted);font-size:0.9rem; margin-bottom:12px;">Descarga los datos actuales con los filtros aplicados.</p>
+          <div class="form-row" style="grid-template-columns: 1fr auto;">
+            <div class="form-group">
+              <label>Formato</label>
+              <select id="fTipo" class="form-input">
+                <option value="csv">CSV</option>
+                <option value="xlsx">Excel (.xlsx)</option>
+                <option value="pdf">PDF</option>
+              </select>
+            </div>
+            <button class="btn btn-primary" onclick="exportarReporte()">Generar y descargar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const token = localStorage.getItem("token");
+    const API = "/api";
+    let chartCat = null;
+    let chartEstado = null;
+
+    async function cargarTodo() {
+      await cargarStats();
+      await cargarCatChart();
+      await cargarEstadoChart();
+      await cargarCategorias();
+    }
+
+    async function cargarStats() {
+      try {
+        const res = await fetch(`${API}/reportes/panel`, { headers: { "Authorization": `Bearer ${token}` } });
+        if (res.status === 401 || res.status === 403) { localStorage.removeItem("token"); window.location.href = "login.html"; return; }
+        const d = await res.json();
+        if (!d.exito) return;
+        const r = d.resumen;
+        const grid = document.getElementById("statsGrid");
+        grid.innerHTML = `
+          <div class="stat-card"><div class="icon">📦</div><div class="stat-text"><div class="stat-label">Total productos</div><div class="stat-value">${r.total_productos || 0}</div></div></div>
+          <div class="stat-card"><div class="icon">📦</div><div class="stat-text"><div class="stat-label">Unidades disponibles</div><div class="stat-value">${Number(r.total_unidades || 0).toLocaleString()}</div></div></div>
+          <div class="stat-card"><div class="icon">⚠️</div><div class="stat-text"><div class="stat-label">Stock bajo</div><div class="stat-value">${r.stock_bajo || 0}</div></div></div>
+          <div class="stat-card"><div class="icon">🚫</div><div class="stat-text"><div class="stat-label">Agotados</div><div class="stat-value">${r.agotados || 0}</div></div></div>
+          <div class="stat-card"><div class="icon">💰</div><div class="stat-text"><div class="stat-label">Valor total</div><div class="stat-value">$${Number(r.valor_total_inventario || 0).toLocaleString()}</div></div></div>
+        `;
+      } catch (err) { console.error(err); }
+    }
+
+    async function cargarCatChart() {
+      try {
+        const res = await fetch(`${API}/reportes/productos-categoria`, { headers: { "Authorization": `Bearer ${token}` } });
+        if (res.status === 401 || res.status === 403) { localStorage.removeItem("token"); window.location.href = "login.html"; return; }
+        const d = await res.json();
+        if (!d.exito) return;
+        const labels = d.por_categoria.map(x => x.categoria);
+        const vals = d.por_categoria.map(x => x.total_productos);
+        const ctx = document.getElementById("chartCat").getContext("2d");
+        if (chartCat) chartCat.destroy();
+        chartCat = new Chart(ctx, {
+          type: "doughnut",
+          data: { labels, datasets: [{ data: vals, backgroundColor: ["#1f6feb","#10b981","#f59e0b","#ef4444","#2196f3","#9c27b0"] }] },
+          options: { responsive: true, plugins: { legend: { position: "bottom" } } }
+        });
+      } catch (err) { console.error(err); }
+    }
+
+    async function cargarEstadoChart() {
+      try {
+        const res = await fetch(`${API}/reportes/inventario-general`, { headers: { "Authorization": `Bearer ${token}` } });
+        if (res.status === 401 || res.status === 403) { localStorage.removeItem("token"); window.location.href = "login.html"; return; }
+        const d = await res.json();
+        if (!d.exito) return;
+        const productos = d.productos || [];
+        let enStock = 0, stockBajo = 0, agotados = 0;
+        productos.forEach(p => {
+          const c = Number(p.cantidad) || 0;
+          if (c <= 0) agotados++;
+          else if (c <= 5) stockBajo++;
+          else enStock++;
+        });
+        const ctx = document.getElementById("chartEstado").getContext("2d");
+        if (chartEstado) chartEstado.destroy();
+        chartEstado = new Chart(ctx, {
+          type: "pie",
+          data: { labels: ["En stock", "Stock bajo", "Agotados"], datasets: [{ data: [enStock, stockBajo, agotados], backgroundColor: ["#10b981","#f59e0b","#ef4444"] }] },
+          options: { responsive: true, plugins: { legend: { position: "bottom" } } }
+        });
+      } catch (err) { console.error(err); }
+    }
+
+    async function cargarCategorias() {
+      try {
+        const res = await fetch(`${API}/reportes/inventario-general`, { headers: { "Authorization": `Bearer ${token}` } });
+        if (res.status === 401 || res.status === 403) { localStorage.removeItem("token"); window.location.href = "login.html"; return; }
+        const d = await res.json();
+        if (!d.exito) return;
+        const cats = [...new Set(d.productos.map(p => p.categoria).filter(Boolean))];
+        const sel = document.getElementById("fCat");
+        cats.forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = c; sel.appendChild(o); });
+      } catch (err) { console.error(err); }
+    }
+
+    async function aplicarFiltros() {
+      const params = new URLSearchParams();
+      const fNom = document.getElementById("fNom").value;
+      const fCat = document.getElementById("fCat").value;
+      const fProv = document.getElementById("fProv").value;
+      const fMin = document.getElementById("fMin").value;
+      const fMax = document.getElementById("fMax").value;
+      if (fNom) params.append("nombre", fNom);
+      if (fCat) params.append("categoria", fCat);
+      if (fProv) params.append("proveedor", fProv);
+      if (fMin) params.append("min_cantidad", fMin);
+      if (fMax) params.append("max_cantidad", fMax);
+      try {
+        const res = await fetch(`${API}/reportes/buscar?${params}`, { headers: { "Authorization": `Bearer ${token}` } });
+        if (res.status === 401 || res.status === 403) { localStorage.removeItem("token"); window.location.href = "login.html"; return; }
+        const d = await res.json();
+        const tb = document.getElementById("tblResult");
+        tb.innerHTML = "";
+        if (!d.exito || d.productos.length === 0) {
+          tb.innerHTML = `<tr><td colspan="6" class="empty-state"><span class="icon">🔍</span><h3>No se encontraron productos</h3></td></tr>`;
+          return;
+        }
+        d.productos.forEach(p => {
+          const cant = Number(p.cantidad) || 0;
+          const precio = Number(p.precio) || 0;
+          const e = calcularEstado(cant);
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<tr><td>${p.id}</td><td><strong></strong></td><td></td><td>${cant}</td><td>$${precio.toLocaleString()}</td><td><span class="badge ${e.clase}">${e.texto}</span></td></tr>`;
+          tr.querySelector('strong').textContent = p.nombre || '';
+          tr.querySelector('strong').nextSibling.textContent = ` ${p.categoria || "-"}`;
+          tb.appendChild(tr);
+        });
+      } catch (err) { console.error(err); }
+    }
+
+    function limpiarFiltros() {
+      document.getElementById("fNom").value = "";
+      document.getElementById("fCat").value = "";
+      document.getElementById("fProv").value = "";
+      document.getElementById("fMin").value = "";
+      document.getElementById("fMax").value = "";
+      aplicarFiltros();
+    }
+
+    async function exportarReporte() {
+      const tipo = document.getElementById("fTipo").value;
+      const params = new URLSearchParams({ tipo });
+      const fNom = document.getElementById("fNom").value;
+      const fCat = document.getElementById("fCat").value;
+      const fProv = document.getElementById("fProv").value;
+      const fMin = document.getElementById("fMin").value;
+      const fMax = document.getElementById("fMax").value;
+      if (fNom) params.append("nombre", fNom);
+      if (fCat) params.append("categoria", fCat);
+      if (fProv) params.append("proveedor", fProv);
+      if (fMin) params.append("min_cantidad", fMin);
+      if (fMax) params.append("max_cantidad", fMax);
+      try {
+        const res = await fetch(`${API}/reportes/exportar?${params}`, {
+          headers: { "Authorization": `Bearer ${token}` }
+        });
+        if (res.status === 401 || res.status === 403) { localStorage.removeItem("token"); window.location.href = "login.html"; return; }
+        if (!res.ok) throw new Error("Error al exportar");
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        const cd = res.headers.get("Content-Disposition");
+        let fn = `reporte_inventario.${tipo}`;
+        if (cd && cd.includes("filename=")) fn = cd.split("filename=")[1].replace(/"/g, "");
+        a.download = fn;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+      } catch (err) { alert("Error al descargar el reporte"); }
+    }
+
+    document.addEventListener("DOMContentLoaded", cargarTodo);
+  </script>
+</body>
+</html>

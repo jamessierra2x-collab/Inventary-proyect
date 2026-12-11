@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inventary - Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="js/auth.js"></script>
+</head>
+<body>
+  <div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-logo">
+        <img src="logo.svg" alt="logo" width="35">
+        <span>Inventary</span>
+      </div>
+      <nav>
+        <a href="dashboard.html" class="active">Inicio</a>
+        <a href="inventario.html">Inventario</a>
+        <a href="lista.html">Lista</a>
+        <a href="reportes.html">Reportes</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <a href="#" id="btnLogout">Cerrar sesión</a>
+      </div>
+    </aside>
+    <div class="main">
+      <button class="sidebar-toggle-mobile" onclick="toggleSidebar()">☰</button>
+      <header class="topbar">
+        <span class="topbar-title">Panel de Control</span>
+        <div class="topbar-right">
+          <button class="btn-add" onclick="window.location.href='lista.html'">+</button>
+          <div class="avatar">JS</div>
+        </div>
+      </header>
+      <div class="content">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">Resumen del Inventario</h2>
+            <p class="page-subtitle">Estado actual de tus productos y stock disponible</p>
+          </div>
+          <button class="btn btn-secondary" onclick="location.reload()">Actualizar</button>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-icon">📦</div>
+            <div class="stat-text">
+              <div class="stat-label">Total productos</div>
+              <div class="stat-value" id="total-productos">0</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon">📦</div>
+            <div class="stat-text">
+              <div class="stat-label">Unidades disponibles</div>
+              <div class="stat-value" id="total-unidades">0</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon">⚠️</div>
+            <div class="stat-text">
+              <div class="stat-label">Stock bajos</div>
+              <div class="stat-value" id="stock-bajo">0</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon">🚫</div>
+            <div class="stat-text">
+              <div class="stat-label">Agotados</div>
+              <div class="stat-value" id="agotados">0</div>
+            </div>
+          </div>
+        </div>
+        <div class="bottom-grid">
+          <div class="dark-card">
+            <h4>Estado del inventario</h4>
+            <div id="resumenInventario">Cargando...</div>
+          </div>
+          <div class="dark-card">
+            <h4>Categoría más activa</h4>
+            <div id="resumenCategoria">Cargando...</div>
+          </div>
+          <div class="dark-card">
+            <h4>Notificaciones</h4>
+            <div style="color:var(--text-muted); font-size:0.9rem;">Revisa los productos con stock bajo en Reportes.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    async function cargarDashboard() {
+      try {
+        const res = await fetch("/api/reportes/panel", { headers: { "Authorization": `Bearer ${localStorage.getItem("token")}` } });
+        if (res.status === 401 || res.status === 403) { localStorage.removeItem("token"); window.location.href = "login.html"; return; }
+        const data = await res.json();
+        if (!data.exito) return;
+        const r = data.resumen;
+        document.getElementById("total-productos").textContent = r.total_productos || 0;
+        document.getElementById("total-unidades").textContent = r.total_unidades ? r.total_unidades.toLocaleString() : 0;
+        document.getElementById("stock-bajo").textContent = r.stock_bajo || 0;
+        document.getElementById("agotados").textContent = r.agotados || 0;
+        const total = Number(r.total_productos) || 0;
+        const resumenInv = document.getElementById("resumenInventario");
+        const resumenCat = document.getElementById("resumenCategoria");
+        if (total === 0) {
+          resumenInv.innerHTML = "<p style='color:var(--text-muted);'>Sin productos registrados</p>";
+          resumenCat.innerHTML = "<p style='color:var(--text-muted);'>Agrega productos para ver estadísticas</p>";
+        } else {
+          resumenInv.innerHTML = `<p><strong>Total productos:</strong> ${r.total_productos}</p><p><strong>Unidades:</strong> ${r.total_unidades ? r.total_unidades.toLocaleString() : 0}</p><p><strong>Valor total:</strong> $${(r.valor_total_inventario || 0).toLocaleString()}</p>`;
+          resumenCat.innerHTML = "<p>Ve la sección <a href='reportes.html' style='color:var(--primary);'>Reportes</a> para ver productos por categoría.</p>";
+        }
+      } catch (err) { console.error(err); }
+    }
+    document.addEventListener("DOMContentLoaded", cargarDashboard);
+  </script>
+</body>
+</html>

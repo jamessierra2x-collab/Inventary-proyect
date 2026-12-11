@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inventary - Lista de producto</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <script src="js/auth.js"></script>
+  <script src="js/estado.js"></script>
+</head>
+<body>
+  <div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-logo">
+        <img src="logo.svg" alt="logo" width="35">
+        <span>Inventary</span>
+      </div>
+      <nav>
+        <a href="dashboard.html">Inicio</a>
+        <a href="inventario.html">Inventario</a>
+        <a href="lista.html" class="active">Lista</a>
+        <a href="reportes.html">Reportes</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <a href="#" id="btnLogout">Cerrar sesión</a>
+      </div>
+    </aside>
+    <div class="main">
+      <button class="sidebar-toggle-mobile" onclick="toggleSidebar()">☰</button>
+      <header class="topbar">
+        <div class="topbar-nav">
+          <a href="dashboard.html">Inicio</a>
+          <a href="lista.html">Lista de producto</a>
+        </div>
+        <div class="avatar">JS</div>
+      </header>
+      <div class="content">
+        <form id="formProducto" class="form-card">
+          <h3>+ Registrar nuevo producto</h3>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Nombre del producto</label>
+              <input type="text" id="nombre" name="nombre" placeholder="Nombre del producto" required>
+            </div>
+            <div class="form-group">
+              <label>Categoría</label>
+              <input type="text" id="categoria" name="categoria" placeholder="Categoría" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Cantidad</label>
+              <input type="number" id="cantidad" name="cantidad" placeholder="Cantidad" required>
+            </div>
+            <div class="form-group">
+              <label>Precio</label>
+              <input type="number" id="precio" name="precio" placeholder="Precio" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Proveedor</label>
+            <input type="text" id="proveedor" name="proveedor" placeholder="Proveedor" required>
+          </div>
+          <button type="submit" class="btn-guardar">Guardar producto</button>
+        </form>
+        <div class="table-wrapper">
+          <h3>Lista de productos</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Producto</th>
+                <th>Categoría</th>
+                <th>Stock</th>
+                <th>Precio</th>
+                <th>Estado</th>
+                <th class="text-center">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tablaProductos"></tbody>
+          </table>
+          <p style="margin-top:12px; text-align:right;">
+            <a href="inventario.html" class="btn btn-secondary btn-sm">Ver inventario completo</a>
+          </p>
+        </div>
+        <div id="historialList" style="margin-top:24px;"></div>
+      </div>
+    </div>
+  </div>
+  <script src="js/productos.js"></script>
+</body>
+</html>
